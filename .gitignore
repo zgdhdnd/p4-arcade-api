@@ -1,0 +1,12 @@
+node_modules
+dist
+.data
+*.tgz
+
+# Secrets stay out of the repo; .env.example shows what is needed.
+.env
+.env.*
+!.env.example
+
+.DS_Store
+Thumbs.db
