@@ -36,10 +36,6 @@ export function gameRoutes(db: Db) {
 		return index;
 	}
 
-	/**
-	 * Saves changes only if nobody else changed the game since it was read.
-	 * Two requests racing for the same game can't both win.
-	 */
 	async function saveIfUnchanged(game: GameDoc, changes: Partial<GameDoc>): Promise<GameDoc> {
 		const saved = await db.games.findOneAndUpdate(
 			{ _id: game._id, version: game.version },
@@ -50,7 +46,6 @@ export function gameRoutes(db: Db) {
 		return saved;
 	}
 
-	// Games waiting for a second player, the viewer's own games, and recently finished games to watch.
 	app.get('/', async (c) => {
 		const user = c.var.user;
 		const userId = user ? new ObjectId(user.id) : null;
@@ -72,7 +67,6 @@ export function gameRoutes(db: Db) {
 		);
 	});
 
-	// Creates a game. Both fleets are placed randomly now; the second one waits for whoever joins.
 	app.post('/', async (c) => {
 		const user = requireUser(c.var.user);
 		const now = new Date();
@@ -95,8 +89,6 @@ export function gameRoutes(db: Db) {
 		const user = c.var.user;
 		const game = await findGame(c.req.valid('param').id);
 
-		// Finished games are public. Until then, visitors must log in,
-		// and only players may look, except at a game still waiting for an opponent.
 		if (game.status !== 'finished') {
 			if (!user) throw new HTTPException(401, { message: 'Log in to view a game that is still in progress.' });
 			if (playerIndex(game, user) === -1 && game.status !== 'waiting') {
@@ -106,7 +98,6 @@ export function gameRoutes(db: Db) {
 		return c.json({ game: toGameView(game, user?.id ?? null) }, 200);
 	});
 
-	// Joins a waiting game as the second player.
 	app.post('/:id/players', validate('param', gameIdSchema), async (c) => {
 		const user = requireUser(c.var.user);
 		const game = await findGame(c.req.valid('param').id);
@@ -127,7 +118,6 @@ export function gameRoutes(db: Db) {
 		return c.json({ game: toGameView(saved, user.id) }, 201);
 	});
 
-	// Confirms where this player's ships go. The game starts once both players have done this.
 	app.post('/:id/ships', validate('param', gameIdSchema), validate('json', shipsSchema), async (c) => {
 		const user = requireUser(c.var.user);
 		const game = await findGame(c.req.valid('param').id);
@@ -151,7 +141,6 @@ export function gameRoutes(db: Db) {
 		return c.json({ game: toGameView(saved, user.id) }, 200);
 	});
 
-	// Fires at one square of the opponent's board. Turns alternate after every shot.
 	app.post('/:id/shots', validate('param', gameIdSchema), validate('json', shotSchema), async (c) => {
 		const user = requireUser(c.var.user);
 		const game = await findGame(c.req.valid('param').id);

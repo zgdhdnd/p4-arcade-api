@@ -1,23 +1,34 @@
 {
 	"name": "arcade-api",
+	"version": "2.0.0",
 	"private": true,
-	"version": "1.0.0",
-	"description": "The real-time service for Liar's Dice, over WebSockets.",
+	"description": "Hono backend for The Arcade: accounts, Battleship, and live Liar's Dice rooms over WebSockets.",
 	"type": "module",
+	"engines": {
+		"node": ">=22.18"
+	},
 	"scripts": {
-		"core": "tsc -p ../arcade-core",
-		"start": "npm run core && node src/index.ts",
-		"typecheck": "npm run core && tsc",
-		"test": "npm run core && node --test"
+		"dev": "node --env-file-if-exists=.env --watch src/dev.ts",
+		"build": "tsc",
+		"typecheck": "tsc --noEmit",
+		"start": "node --env-file-if-exists=.env dist/index.js",
+		"test": "node --test test/"
 	},
 	"dependencies": {
-		"@jakechen/arcade-core": "file:../arcade-core",
+		"@hono/node-server": "^2.1.11",
+		"@hono/zod-validator": "^0.9.1",
+		"@jakechen/arcade-core": "^1.3.0",
+		"bcrypt": "^6.0.0",
+		"hono": "^4.13.20",
+		"mongodb": "^7.9.1",
 		"ws": "^8.23.1",
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {
+		"@types/bcrypt": "^6.0.0",
 		"@types/node": "^26.6.6",
 		"@types/ws": "^8.18.2",
-		"typescript": "^6.0.3"
+		"mongodb-memory-server": "^11.4.0",
+		"typescript": "^7.0.2"
 	}
 }

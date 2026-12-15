@@ -5,8 +5,8 @@ import { ObjectId, type MongoClient } from 'mongodb';
 import { FLEET, shipCells, type Ship } from '@jakechen/arcade-core';
 import { createApp } from '../src/app.ts';
 import { connect, type Db } from '../src/db.ts';
-
-// Runs the real app against a throwaway MongoDB, one request at a time like a client would.
+import { Rooms } from '../src/liars-dice/rooms.ts';
+import { createTickets } from '../src/liars-dice/tickets.ts';
 
 let mongo: MongoMemoryServer;
 let client: MongoClient;
@@ -16,7 +16,7 @@ let app: ReturnType<typeof createApp>;
 before(async () => {
 	mongo = await MongoMemoryServer.create();
 	({ client, db } = await connect(mongo.getUri(), 'arcade-test'));
-	app = createApp(db);
+	app = createApp(db, new Rooms(db), createTickets('test secret'));
 });
 
 after(async () => {
@@ -44,7 +44,6 @@ async function signup(name: string) {
 	return data as { token: string; user: { id: string } };
 }
 
-/** A legal fleet stacked in the top-left corner. */
 const cornerFleet: Ship[] = FLEET.map(({ name, size }, row) => ({ name, size, x: 0, y: row, horizontal: true }));
 
 describe('auth', () => {
@@ -187,7 +186,6 @@ describe('games', () => {
 
 	it('plays to the end and then shows everything to everyone', async () => {
 		const targets = cornerFleet.flatMap(shipCells).filter(([x, y]) => !(x === 0 && y === 4));
-		// Bob fires at empty rows 8 and 9, skipping (9, 9), which he already used.
 		const misses = [8, 9]
 			.flatMap((y) => Array.from({ length: 10 }, (_, x) => [x, y]))
 			.filter(([x, y]) => !(x === 9 && y === 9));
@@ -204,7 +202,6 @@ describe('games', () => {
 
 		assert.equal(last!.data.game.status, 'finished');
 		assert.equal(last!.data.game.winner, alice.user.id);
-		// The destroyer's last square is the final target, so its shot reports the sinking.
 		assert.equal(last!.data.shot.sunk, 'destroyer');
 
 		const visitor = await call('GET', `/api/games/${gameId}`);

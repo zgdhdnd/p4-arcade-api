@@ -6,7 +6,6 @@ import type { Db, UserDoc } from './db.ts';
 
 const SESSION_DAYS = 7;
 
-/** The only user fields that ever leave the API. The password hash never does. */
 export interface PublicUser {
 	id: string;
 	email: string;
@@ -16,7 +15,6 @@ export interface PublicUser {
 export type AppEnv = {
 	Variables: {
 		user: PublicUser | null;
-		/** The raw session token from the request, kept so logout can delete it. */
 		token: string | null;
 	};
 };
@@ -27,7 +25,6 @@ export function toPublicUser(user: UserDoc): PublicUser {
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
-/** Creates a session and returns its token. Only a hash of the token is stored. */
 export async function createSession(db: Db, userId: ObjectId): Promise<string> {
 	const token = randomBytes(32).toString('base64url');
 	await db.sessions.insertOne({
@@ -42,7 +39,6 @@ export async function deleteSession(db: Db, token: string): Promise<void> {
 	await db.sessions.deleteOne({ _id: hashToken(token) });
 }
 
-/** Reads the `Authorization: Bearer <token>` header and sets c.var.user (or null). */
 export function loadUser(db: Db) {
 	return createMiddleware<AppEnv>(async (c, next) => {
 		const header = c.req.header('Authorization');
@@ -59,7 +55,6 @@ export function loadUser(db: Db) {
 	});
 }
 
-/** Returns the logged-in user, or stops the request with a 401. */
 export function requireUser(user: PublicUser | null): PublicUser {
 	if (!user) throw new HTTPException(401, { message: 'You need to log in first.' });
 	return user;

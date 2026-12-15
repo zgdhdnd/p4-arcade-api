@@ -23,7 +23,6 @@ export function authRoutes(db: Db) {
 		try {
 			await db.users.insertOne(user);
 		} catch (error) {
-			// 11000 is MongoDB's duplicate key error, from the unique index on email.
 			if (error instanceof MongoServerError && error.code === 11000) {
 				return c.json({ error: 'An account with that email already exists.' }, 409);
 			}

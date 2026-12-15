@@ -1,7 +1,8 @@
+import { randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 
-// For local development only: without a MONGODB_URI, start a MongoDB server
-// on this machine that keeps its data in .data/ between restarts.
+process.env.TICKET_SECRET ??= randomBytes(32).toString('hex');
+
 if (!process.env.MONGODB_URI) {
 	const { MongoMemoryServer } = await import('mongodb-memory-server');
 	mkdirSync('.data', { recursive: true });
