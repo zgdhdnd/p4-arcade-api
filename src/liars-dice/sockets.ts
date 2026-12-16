@@ -1,32 +1,17 @@
-import type { Server } from 'node:http';
 import type { ClientMessage } from '@jakechen/arcade-core';
 import { WebSocket, WebSocketServer } from 'ws';
+import { dropDeadSockets } from '../heartbeat.ts';
 import { GameError, parseClientMessage } from './messages.ts';
 import type { Connection, Room } from './room.ts';
 import type { Rooms } from './rooms.ts';
 import type { Tickets, TicketUser } from './tickets.ts';
 
 const JOIN_MS = 10_000;
-const HEARTBEAT_MS = 5_000;
 
-export function acceptSockets(server: Server, rooms: Rooms, tickets: Tickets): WebSocketServer {
-	const sockets = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
-	const answered = new WeakSet<WebSocket>();
-
-	sockets.on('connection', (socket) => {
-		answered.add(socket);
-		socket.on('pong', () => answered.add(socket));
-		handleSocket(socket, rooms, tickets);
-	});
-
-	const heartbeat = setInterval(() => {
-		for (const socket of sockets.clients) {
-			if (!answered.delete(socket)) socket.terminate();
-			else socket.ping();
-		}
-	}, HEARTBEAT_MS);
-	sockets.on('close', () => clearInterval(heartbeat));
-
+export function acceptSockets(rooms: Rooms, tickets: Tickets): WebSocketServer {
+	const sockets = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+	sockets.on('connection', (socket) => handleSocket(socket, rooms, tickets));
+	dropDeadSockets(sockets);
 	return sockets;
 }
 

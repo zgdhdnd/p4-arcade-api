@@ -44,11 +44,20 @@ export interface DiceGameDoc {
 	finishedAt: Date;
 }
 
+export interface ChatMessageDoc {
+	_id: ObjectId;
+	userId: ObjectId;
+	username: string;
+	text: string;
+	sentAt: Date;
+}
+
 export interface Db {
 	users: Collection<UserDoc>;
 	sessions: Collection<SessionDoc>;
 	games: Collection<GameDoc>;
 	diceGames: Collection<DiceGameDoc>;
+	chatMessages: Collection<ChatMessageDoc>;
 }
 
 export async function connect(uri: string, dbName = 'arcade'): Promise<{ client: MongoClient; db: Db }> {
@@ -58,7 +67,8 @@ export async function connect(uri: string, dbName = 'arcade'): Promise<{ client:
 		users: database.collection<UserDoc>('users'),
 		sessions: database.collection<SessionDoc>('sessions'),
 		games: database.collection<GameDoc>('games'),
-		diceGames: database.collection<DiceGameDoc>('diceGames')
+		diceGames: database.collection<DiceGameDoc>('diceGames'),
+		chatMessages: database.collection<ChatMessageDoc>('chatMessages')
 	};
 
 	await db.users.createIndex({ email: 1 }, { unique: true });
