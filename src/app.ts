@@ -6,6 +6,7 @@ import type { Rooms } from './liars-dice/rooms.ts';
 import type { Tickets } from './liars-dice/tickets.ts';
 import { authRoutes } from './routes/auth.ts';
 import { gameRoutes } from './routes/games.ts';
+import { highScoreRoutes } from './routes/high-scores.ts';
 import { liarsDiceRoutes } from './routes/liars-dice.ts';
 
 export function createApp(db: Db, rooms: Rooms, tickets: Tickets) {
@@ -18,6 +19,7 @@ export function createApp(db: Db, rooms: Rooms, tickets: Tickets) {
 	app.route('/api/auth', authRoutes(db));
 	app.route('/api/games', gameRoutes(db));
 	app.route('/api/liars-dice', liarsDiceRoutes(db, rooms, tickets));
+	app.route('/api/high-scores', highScoreRoutes(db));
 
 	app.notFound((c) => c.json({ error: 'Not found.' }, 404));
 

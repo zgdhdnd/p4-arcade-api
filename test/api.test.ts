@@ -211,6 +211,25 @@ describe('games', () => {
 		assert.equal((await call('POST', `/api/games/${gameId}/shots`, { token: bob.token, body: { x: 5, y: 5 } })).status, 409);
 	});
 
+	it('ranks players by games won across Battleship and Liar\'s Dice', async () => {
+		const diceGame = (id: string, ...players: (typeof bob)[]) => ({
+			_id: id,
+			players: players.map(({ user }) => ({ userId: new ObjectId(user.id), username: 'old name' })),
+			rounds: 3,
+			startedAt: new Date(),
+			finishedAt: new Date()
+		});
+		await db.diceGames.insertMany([diceGame('AAAAAA', bob, alice, carol), diceGame('BBBBBB', bob, carol, alice)]);
+		await call('POST', '/api/games', { token: carol.token });
+
+		const { status, data } = await call('GET', '/api/high-scores');
+		assert.equal(status, 200);
+		assert.deepEqual(data.scores, [
+			{ id: bob.user.id, username: 'bob', wins: 2 },
+			{ id: alice.user.id, username: 'alice', wins: 1 }
+		]);
+	});
+
 	it('answers unknown routes with a JSON 404', async () => {
 		const { status, data } = await call('GET', '/api/nothing-here');
 		assert.equal(status, 404);
