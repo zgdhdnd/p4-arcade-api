@@ -47,6 +47,8 @@ interface Seat {
 	connections: Set<Connection>;
 }
 
+const MAX_WATCHERS = 50;
+
 const secureRandom = () => randomInt(2 ** 32) / 2 ** 32;
 
 export class Room {
@@ -58,6 +60,7 @@ export class Room {
 
 	readonly #events: RoomEvents;
 	readonly #timing: Timing;
+	readonly #watchers = new Set<Connection>();
 	#round = 0;
 	#turn: Seat | null = null;
 	#bid: PlacedBid | null = null;
@@ -79,14 +82,15 @@ export class Room {
 		return this.seats.some((seat) => seat.id === userId);
 	}
 
-	assertCanJoin(userId: string): void {
-		if (this.has(userId)) return;
-		if (this.status !== 'lobby') throw new GameError(409, 'This game has already started, so you can\'t join it.');
-		if (this.seats.filter(isConnected).length >= LIARS_DICE.maxPlayers) throw new GameError(409, 'This room is full.');
+	canJoin(userId: string): boolean {
+		if (this.has(userId)) return true;
+		return this.status === 'lobby' && this.seats.filter(isConnected).length < LIARS_DICE.maxPlayers;
 	}
 
 	connect(user: TicketUser, connection: Connection): void {
-		this.assertCanJoin(user.id);
+		if (!this.canJoin(user.id)) {
+			throw new GameError(409, this.status === 'lobby' ? 'This room is full.' : 'This game has already started.');
+		}
 
 		let seat = this.seats.find(({ id }) => id === user.id);
 		if (!seat) {
@@ -103,6 +107,16 @@ export class Room {
 	disconnect(userId: string, connection: Connection): void {
 		const seat = this.seats.find(({ id }) => id === userId);
 		if (seat?.connections.delete(connection)) this.#presenceChanged();
+	}
+
+	watch(connection: Connection): void {
+		if (this.#watchers.size >= MAX_WATCHERS) throw new GameError(409, 'Too many people are watching this game.');
+		this.#watchers.add(connection);
+		connection.send({ type: 'state', payload: this.stateFor(null) });
+	}
+
+	stopWatching(connection: Connection): void {
+		this.#watchers.delete(connection);
 	}
 
 	start(): void {
@@ -156,6 +170,8 @@ export class Room {
 	close(): void {
 		clearTimeout(this.#timer);
 		for (const seat of this.seats) this.#hangUp(seat);
+		for (const watcher of this.#watchers) watcher.close(410);
+		this.#watchers.clear();
 		this.#events.closed(this);
 	}
 
@@ -172,8 +188,8 @@ export class Room {
 		};
 	}
 
-	stateFor(userId: string): RoomState {
-		const you = this.seats.find(({ id }) => id === userId);
+	stateFor(userId: string | null): RoomState {
+		const seat = this.seats.find(({ id }) => id === userId);
 		const playing = this.status === 'bidding' || this.status === 'reveal';
 		return {
 			id: this.id,
@@ -184,7 +200,7 @@ export class Room {
 				connected: isConnected(seat),
 				diceCount: seat.diceCount
 			})),
-			you: { id: userId, dice: this.status === 'bidding' ? (you?.dice ?? []) : [] },
+			you: seat ? { id: seat.id, dice: this.status === 'bidding' ? seat.dice : [] } : null,
 			round: this.#round,
 			turn: this.#turn?.id ?? null,
 			bid: this.#bid,
@@ -304,6 +320,8 @@ export class Room {
 			const payload = this.stateFor(seat.id);
 			for (const connection of seat.connections) connection.send({ type: 'state', payload });
 		}
+		const payload = this.stateFor(null);
+		for (const watcher of this.#watchers) watcher.send({ type: 'state', payload });
 	}
 }
 

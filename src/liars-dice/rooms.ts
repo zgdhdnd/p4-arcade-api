@@ -35,6 +35,10 @@ export class Rooms {
 		return [...this.#rooms.values()].filter((room) => room.status !== 'finished' && room.has(userId));
 	}
 
+	inProgress(): Room[] {
+		return [...this.#rooms.values()].filter((room) => room.status === 'bidding' || room.status === 'reveal').reverse();
+	}
+
 	closeAll(): void {
 		for (const room of this.#rooms.values()) room.close();
 	}

@@ -18,6 +18,7 @@ const empty = z.strictObject({});
 const payloads: { [T in MessageType]: z.ZodType<PayloadOf<T>> } = {
 	authenticate: z.strictObject({ ticket: z.string().max(1000) }),
 	join: z.strictObject({ roomId: z.string().max(20) }),
+	watch: z.strictObject({ roomId: z.string().max(20) }),
 	start: empty,
 	bid: z.strictObject({ quantity: z.int(), face: z.literal([1, 2, 3, 4, 5, 6]) }),
 	challenge: empty,

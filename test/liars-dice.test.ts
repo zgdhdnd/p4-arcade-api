@@ -222,9 +222,10 @@ describe('rooms', () => {
 		assert.equal((await call(port, 'GET', '/api/liars-dice/NOROOM', accounts[0].token)).status, 404);
 
 		const roomId = await newRoom(port);
-		assert.equal((await call(port, 'GET', `/api/liars-dice/${roomId}`)).status, 401);
+		const loggedOut = await call(port, 'GET', `/api/liars-dice/${roomId}`);
+		assert.deepEqual(loggedOut, { status: 200, data: { status: 'active', id: roomId, canJoin: false } });
 		const found = await call(port, 'GET', `/api/liars-dice/${roomId.toLowerCase()}`, accounts[1].token);
-		assert.deepEqual(found, { status: 200, data: { status: 'active', id: roomId } });
+		assert.deepEqual(found, { status: 200, data: { status: 'active', id: roomId, canJoin: true } });
 
 		const lost = await enter(port, 'NOROOM', accounts[0]);
 		await until(() => lost.closeCode !== null);
@@ -247,11 +248,11 @@ describe('rooms', () => {
 		assert.equal(ben.state!.status, 'lobby');
 	});
 
-	it('answer 409 to anyone else once the game has started', async () => {
+	it('let nobody else join once the game has started', async () => {
 		const port = await serverWith();
 		const { roomId } = await startGame(port);
-		assert.equal((await call(port, 'GET', `/api/liars-dice/${roomId}`, accounts[3].token)).status, 409);
-		assert.equal((await call(port, 'GET', `/api/liars-dice/${roomId}`, accounts[0].token)).status, 200);
+		assert.equal((await call(port, 'GET', `/api/liars-dice/${roomId}`, accounts[3].token)).data.canJoin, false);
+		assert.equal((await call(port, 'GET', `/api/liars-dice/${roomId}`, accounts[0].token)).data.canJoin, true);
 
 		const late = await enter(port, roomId, accounts[3]);
 		await until(() => late.closeCode !== null);
@@ -305,7 +306,7 @@ describe('the game', () => {
 		const port = await serverWith();
 		const { players } = await startGame(port);
 		for (const player of players) {
-			assert.equal(player.state!.you.dice.length, 5);
+			assert.equal(player.state!.you!.dice.length, 5);
 			assert.deepEqual(Object.keys(player.state!.players[0]).sort(), ['connected', 'diceCount', 'id', 'username']);
 			assert.equal(JSON.stringify(player.state).match(/"dice":/g)!.length, 1);
 			assert.equal(JSON.stringify(player.received).includes('@example.com'), false);
@@ -338,7 +339,7 @@ describe('the game', () => {
 	it('reveals every hand on a challenge, takes a die, and the loser starts', async () => {
 		const port = await serverWith();
 		const { players } = await startGame(port);
-		const hands = new Map(players.map((player) => [player.account.id, player.state!.you.dice]));
+		const hands = new Map(players.map((player) => [player.account.id, player.state!.you!.dice]));
 		await bidAndChallenge(players);
 
 		const result = players[0].state!.lastRound!;
@@ -385,18 +386,123 @@ describe('the game', () => {
 	});
 });
 
+describe('spectators', () => {
+	async function watch(port: number, roomId: string) {
+		const spectator = await new Player(port, { id: '', name: 'Spectator', token: '' }).opened();
+		spectator.send({ type: 'watch', payload: { roomId } });
+		return spectator;
+	}
+
+	it('see the game live without a ticket, but never any hidden dice', async () => {
+		const port = await serverWith({ revealMs: 200 });
+		const { roomId, players } = await startGame(port);
+		const spectator = await watch(port, roomId);
+		const first = await spectator.waitFor(() => true);
+		assert.equal(first.you, null);
+		assert.equal(first.players.length, 3);
+		assert.equal(JSON.stringify(spectator.received).includes('"dice"'), false);
+
+		const bidder = onTurn(players);
+		bidder.send({ type: 'bid', payload: { quantity: 1, face: 2 } });
+		const state = await spectator.waitFor((room) => room.bid !== null);
+		assert.equal(state.bid!.playerId, bidder.account.id);
+		assert.equal(JSON.stringify(spectator.received).includes('"dice"'), false);
+
+		await players[0].waitFor((room) => room.bid !== null);
+		onTurn(players).send({ type: 'challenge', payload: {} });
+		const reveal = await spectator.waitFor((room) => room.status === 'reveal');
+		assert.ok(reveal.lastRound?.reason === 'challenge');
+		assert.equal(reveal.lastRound.hands.length, 3);
+		assert.equal((await spectator.waitFor((room) => room.round === 2)).you, null);
+	});
+
+	it('can only watch', async () => {
+		const port = await serverWith();
+		const { roomId, players } = await startGame(port);
+		const spectator = await watch(port, roomId);
+		await spectator.waitFor(() => true);
+		const before = JSON.stringify(players[0].state!.players);
+
+		spectator.send({ type: 'bid', payload: { quantity: 1, face: 2 } });
+		spectator.send({ type: 'challenge', payload: {} });
+		spectator.send({ type: 'start', payload: {} });
+		spectator.send({ type: 'leave', payload: {} });
+		spectator.send({ type: 'join', payload: { roomId } });
+		spectator.send({ type: 'authenticate', payload: { ticket: await ticketFor(port, players[0].account) } });
+		await until(() => spectator.errors().length === 6);
+		assert.deepEqual(new Set(spectator.errors()), new Set([403]));
+		spectator.send({ type: 'ping', payload: {} });
+		await until(() => spectator.received.at(-1)!.type === 'pong');
+		assert.equal(players[0].state!.bid, null);
+		assert.equal(JSON.stringify(players[0].state!.players), before);
+	});
+
+	it('do not count as players', async () => {
+		const port = await serverWith();
+		const roomId = await newRoom(port);
+		const ann = await enter(port, roomId, accounts[0]);
+		await enter(port, roomId, accounts[1]);
+		await ann.waitFor((state) => state.players.length === 2);
+		const spectator = await watch(port, roomId);
+		await spectator.waitFor(() => true);
+		ann.send({ type: 'start', payload: {} });
+		await until(() => ann.errors().length === 1);
+		assert.deepEqual(ann.errors(), [409]);
+
+		spectator.socket.close();
+		await until(() => spectator.closeCode !== null);
+		const cat = await enter(port, roomId, accounts[2]);
+		assert.equal((await cat.waitFor(() => true)).players.length, 3);
+	});
+
+	it('are told when a room is missing, and when it closes', async () => {
+		const port = await serverWith({ idleMs: 300 });
+		const lost = await watch(port, 'NOROOM');
+		await until(() => lost.closeCode !== null);
+		assert.equal(lost.closeCode, 4404);
+
+		const spectator = await watch(port, await newRoom(port));
+		await spectator.waitFor(() => true);
+		await until(() => spectator.closeCode !== null);
+		assert.equal(spectator.closeCode, 4410);
+	});
+
+	it('are limited to 50 in each room', async () => {
+		const port = await serverWith();
+		const roomId = await newRoom(port);
+		const spectators = await Promise.all(Array.from({ length: 50 }, () => watch(port, roomId)));
+		for (const spectator of spectators) await spectator.waitFor(() => true);
+		const extra = await watch(port, roomId);
+		await until(() => extra.closeCode !== null);
+		assert.equal(extra.closeCode, 4409);
+
+		spectators[0].socket.close();
+		await until(() => spectators[0].closeCode !== null);
+		await (await watch(port, roomId)).waitFor(() => true);
+	});
+
+	it('find games in progress in the lobby list, but not waiting rooms', async () => {
+		const port = await serverWith();
+		const { roomId } = await startGame(port);
+		await newRoom(port);
+		const { data } = await call(port, 'GET', '/api/liars-dice');
+		assert.deepEqual(data.live, [{ id: roomId, status: 'bidding', players: ['Ann', 'Ben', 'Cat'] }]);
+		assert.deepEqual((await call(port, 'GET', '/api/liars-dice', accounts[0].token)).data.live, []);
+	});
+});
+
 describe('dropped connections', () => {
 	it('show at once, and coming back restores the same dice', async () => {
 		const port = await serverWith();
 		const { roomId, players } = await startGame(port);
 		const [ann, ben] = players;
-		const dice = ben.state!.you.dice;
+		const dice = ben.state!.you!.dice;
 
 		ben.socket.terminate();
 		await ann.waitFor((state) => state.players.some((player) => player.id === ben.account.id && !player.connected));
 		const back = await enter(port, roomId, ben.account);
 		const state = await back.waitFor(() => true);
-		assert.deepEqual(state.you.dice, dice);
+		assert.deepEqual(state.you!.dice, dice);
 		assert.equal(state.status, 'bidding');
 		await ann.waitFor((room) => room.players.every((player) => player.connected));
 	});
@@ -434,7 +540,7 @@ describe('dropped connections', () => {
 		ann.send({ type: 'bid', payload: { quantity: 1, face: 2 } });
 		await until(() => ann.errors().length === 1);
 		assert.deepEqual(ann.errors(), [409]);
-		assert.equal(ann.state!.you.dice.length, 5);
+		assert.equal(ann.state!.you!.dice.length, 5);
 
 		await enter(port, roomId, ben.account);
 		await ann.waitFor((state) => state.status === 'bidding');

@@ -18,6 +18,7 @@ export function acceptSockets(rooms: Rooms, tickets: Tickets): WebSocketServer {
 function handleSocket(socket: WebSocket, rooms: Rooms, tickets: Tickets): void {
 	let user: TicketUser | null = null;
 	let room: Room | null = null;
+	let watching = false;
 
 	const connection: Connection = {
 		send(message) {
@@ -35,16 +36,32 @@ function handleSocket(socket: WebSocket, rooms: Rooms, tickets: Tickets): void {
 		if (!room) socket.close(4000 + error.status);
 	}
 
-	function join(player: TicketUser, roomId: string): void {
+	function findRoom(roomId: string): Room {
 		if (room) throw new GameError(409, "You're already in a room.");
 		const found = rooms.get(roomId);
 		if (!found || found.status === 'finished') throw new GameError(404, "That room doesn't exist any more.");
+		return found;
+	}
+
+	function join(player: TicketUser, roomId: string): void {
+		const found = findRoom(roomId);
 		found.connect(player, connection);
 		room = found;
 		clearTimeout(joinTimer);
 	}
 
+	function watch(roomId: string): void {
+		const found = findRoom(roomId);
+		found.watch(connection);
+		room = found;
+		watching = true;
+		clearTimeout(joinTimer);
+	}
+
 	function receive(message: ClientMessage): void {
+		if (watching && message.type !== 'ping') throw new GameError(403, "You're watching, so you can't play.");
+		if (message.type === 'ping' && room) return connection.send({ type: 'pong', payload: {} });
+		if (message.type === 'watch') return watch(message.payload.roomId);
 		if (message.type === 'authenticate') {
 			if (user) throw new GameError(409, "You're already logged in.");
 			user = tickets.redeem(message.payload.ticket);
@@ -53,7 +70,7 @@ function handleSocket(socket: WebSocket, rooms: Rooms, tickets: Tickets): void {
 		}
 		if (!user) throw new GameError(401, 'Send a ticket first.');
 		if (message.type === 'join') return join(user, message.payload.roomId);
-		if (!room) throw new GameError(400, 'Join a room first.');
+		if (!room || message.type === 'ping') throw new GameError(400, 'Join a room first.');
 
 		switch (message.type) {
 			case 'start':
@@ -64,8 +81,6 @@ function handleSocket(socket: WebSocket, rooms: Rooms, tickets: Tickets): void {
 				return room.challenge(user.id);
 			case 'leave':
 				return room.leave(user.id);
-			case 'ping':
-				return connection.send({ type: 'pong', payload: {} });
 			default:
 				return message satisfies never;
 		}
@@ -85,6 +100,7 @@ function handleSocket(socket: WebSocket, rooms: Rooms, tickets: Tickets): void {
 
 	socket.on('close', () => {
 		clearTimeout(joinTimer);
-		if (user) room?.disconnect(user.id, connection);
+		if (watching) room?.stopWatching(connection);
+		else if (user) room?.disconnect(user.id, connection);
 	});
 }
