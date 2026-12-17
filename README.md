@@ -404,7 +404,7 @@ test/chat.test.ts        the chat, over real sockets
 
 1. Create a free MongoDB Atlas cluster. Add a database user, and under Network Access allow `0.0.0.0/0`, since Render's addresses change.
 2. Publish `@zgdhdnd/arcade-core` to npm, because `npm install` needs it. Then, in Render, create a **Web Service** from this repository:
-   - Build command: `npm install && npm run build`
+   - Build command: `npm ci --include=dev && npm run build`
    - Start command: `npm start`
    - Environment: `MONGODB_URI` = your Atlas connection string, and `TICKET_SECRET` = a long random string (Render's Generate button makes one)
 3. Open the service URL. `/` should answer `{"name":"arcade-api","ok":true}`.
