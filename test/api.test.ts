@@ -2,7 +2,7 @@ import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { ObjectId, type MongoClient } from 'mongodb';
-import { FLEET, shipCells, type Ship } from '@jakechen/arcade-core';
+import { FLEET, shipCells, type Ship } from '@zgdhdnd/arcade-core';
 import { createApp } from '../src/app.ts';
 import { connect, type Db } from '../src/db.ts';
 import { Rooms } from '../src/liars-dice/rooms.ts';

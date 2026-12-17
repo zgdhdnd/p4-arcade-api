@@ -11,7 +11,7 @@ import {
 	type RoomState,
 	type RoundResult,
 	type ServerMessage
-} from '@jakechen/arcade-core';
+} from '@zgdhdnd/arcade-core';
 import { GameError } from './messages.ts';
 import type { TicketUser } from './tickets.ts';
 

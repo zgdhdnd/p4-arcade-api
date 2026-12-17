@@ -1,4 +1,4 @@
-import type { ClientMessage } from '@jakechen/arcade-core';
+import type { ClientMessage } from '@zgdhdnd/arcade-core';
 import { WebSocket, WebSocketServer } from 'ws';
 import { dropDeadSockets } from '../heartbeat.ts';
 import { GameError, parseClientMessage } from './messages.ts';

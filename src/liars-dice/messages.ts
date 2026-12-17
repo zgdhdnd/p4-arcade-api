@@ -1,4 +1,4 @@
-import type { ClientMessage, ErrorStatus } from '@jakechen/arcade-core';
+import type { ClientMessage, ErrorStatus } from '@zgdhdnd/arcade-core';
 import { z } from 'zod';
 
 export class GameError extends Error {

@@ -1,5 +1,5 @@
 import { MongoClient, type Collection, type ObjectId } from 'mongodb';
-import type { BattleshipBoard } from '@jakechen/arcade-core';
+import type { BattleshipBoard } from '@zgdhdnd/arcade-core';
 
 export interface UserDoc {
 	_id: ObjectId;

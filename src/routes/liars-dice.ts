@@ -1,4 +1,4 @@
-import type { FinishedGame, RoomLists, RoomLookup, RoomSummary } from '@jakechen/arcade-core';
+import type { FinishedGame, RoomLists, RoomLookup, RoomSummary } from '@zgdhdnd/arcade-core';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { requireUser, type AppEnv } from '../auth.ts';

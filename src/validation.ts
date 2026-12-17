@@ -1,5 +1,5 @@
 import { zValidator } from '@hono/zod-validator';
-import { FLEET, isValidFleet, type ShipName } from '@jakechen/arcade-core';
+import { FLEET, isValidFleet, type ShipName } from '@zgdhdnd/arcade-core';
 import { z } from 'zod';
 
 export function validate<T extends z.ZodType>(target: 'json' | 'param', schema: T) {

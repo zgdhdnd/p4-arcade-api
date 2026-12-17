@@ -1,4 +1,4 @@
-import { opponentView, type BattleshipBoard } from '@jakechen/arcade-core';
+import { opponentView, type BattleshipBoard } from '@zgdhdnd/arcade-core';
 import type { ObjectId } from 'mongodb';
 import type { GameDoc } from './db.ts';
 

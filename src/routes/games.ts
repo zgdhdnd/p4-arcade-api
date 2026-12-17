@@ -6,7 +6,7 @@ import {
 	shipAt,
 	updateBoard,
 	type BattleshipBoard
-} from '@jakechen/arcade-core';
+} from '@zgdhdnd/arcade-core';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { ObjectId } from 'mongodb';

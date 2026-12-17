@@ -4,7 +4,7 @@ import { createHmac } from 'node:crypto';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import type { MongoClient } from 'mongodb';
 import { WebSocket } from 'ws';
-import { lowestRaise, type ClientMessage, type RoomState, type ServerMessage } from '@jakechen/arcade-core';
+import { lowestRaise, type ClientMessage, type RoomState, type ServerMessage } from '@zgdhdnd/arcade-core';
 import { connect, type Db } from '../src/db.ts';
 import type { Timing } from '../src/liars-dice/room.ts';
 import { startServer } from '../src/server.ts';
